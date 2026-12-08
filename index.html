@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MysteryBox: Before the Police Arrive</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  /* ===== STEP 1: paste your Supabase details into the two lines marked PASTE further down ===== */
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#0B0B0F;color:#EDE6D6;font-family:Inter,sans-serif;min-height:100%}
+  [hidden]{display:none!important}
+  .app{max-width:460px;margin:0 auto;min-height:100dvh;padding:22px 18px 28px;display:flex;flex-direction:column;gap:14px}
+  h1{margin:0;font-family:'Cormorant Garamond',serif;font-weight:700;color:#F4EEDF;line-height:1.05}
+  .kicker{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#E3C778}
+  .muted{font-size:13px;color:#9E967F;line-height:1.5}
+  input{height:52px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#F4EEDF;padding:0 16px;font:500 16px Inter,sans-serif;width:100%}
+  input:focus{outline:2px solid #C9A54C;border-color:transparent}
+  button{font-family:Inter,sans-serif;cursor:pointer}
+  .btn{height:54px;border-radius:14px;border:0;background:linear-gradient(180deg,#8A1A2E,#5A0F1C);color:#F4EEDF;font-size:16px;font-weight:600;width:100%}
+  .btn:disabled{background:rgba(255,255,255,.06);color:#8F8877;cursor:not-allowed}
+  .btn2{height:48px;border-radius:12px;border:1px solid rgba(201,165,76,.6);background:transparent;color:#E3C778;font-size:14px;font-weight:600;padding:0 14px}
+  .gold{height:46px;border-radius:12px;border:0;background:#C9A54C;color:#1A1408;font-size:14px;font-weight:700;padding:0 14px}
+  .card{border-radius:18px;padding:16px;background:linear-gradient(160deg,rgba(201,165,76,.16),rgba(20,18,24,.9));border:1px solid rgba(201,165,76,.45);display:flex;flex-direction:column;gap:10px}
+  .code{font-family:'Cormorant Garamond',serif;font-size:42px;font-weight:700;letter-spacing:.16em;color:#F4D77A}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .seat{padding:12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:8px;min-height:100px}
+  .seat.me{border-color:rgba(201,165,76,.6)}
+  .seat.empty{border-style:dashed;display:grid;place-items:center;color:#8F8877;font-size:13px;background:transparent}
+  .av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#F4EEDF}
+  .row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+  .row.sel{border:1.5px solid #C9A54C;background:rgba(201,165,76,.12)}
+  .row.played{opacity:.55}
+  .err{padding:12px 14px;border-radius:12px;background:rgba(255,90,110,.1);border:1px solid rgba(255,90,110,.45);color:#FFB3BD;font-size:13px;line-height:1.45}
+  .testbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 14px;background:repeating-linear-gradient(135deg,#3A2E0E 0 14px,#2C230B 14px 28px);border-bottom:2px solid #C9A54C;font-size:13px}
+  .testbar b.tag{padding:3px 8px;border-radius:6px;background:#C9A54C;color:#1A1408;font-size:11px;letter-spacing:.12em}
+  .testbar button{height:32px;border-radius:8px;border:0;background:#C9A54C;color:#1A1408;font-weight:700;padding:0 12px;margin-left:auto}
+  @media (max-width:360px){.app{padding:16px 12px}.code{font-size:34px}}
+</style>
+</head>
+<body>
+<div id="testbar" class="testbar" hidden></div>
+<div id="app" class="app"></div>
+
+<script>
+/* ================== SETTINGS ================== */
+const SUPABASE_URL = 'https://anxclajicrpxzyphzasz.supabase.co';   // looks like https://abcd1234.supabase.co
+const SUPABASE_ANON_KEY = 'sb_publishable_FECYRKDWwzeBJPYf0Xmpbw_7bUKbO2V'; // the long "anon public" key. NEVER the service_role key.
+const MIN_PLAYERS = 3, MAX_PLAYERS = 6;
+
+/* ================== CASES ================== */
+const CASES = [
+  {id:1,name:'Death at Blackwood Manor',place:'Study'},
+  {id:2,name:'The Broken Glass',place:'Museum'},
+  {id:3,name:'The Lighthouse Keeper',place:'Lighthouse'},
+  {id:4,name:'Night Shift',place:'Hospital'},
+  {id:5,name:'Room 13',place:'Hotel room'},
+  {id:6,name:'Final Curtain',place:'Theatre'},
+  {id:7,name:'All In',place:'Casino'},
+  {id:8,name:'Midnight Mass',place:'Church'},
+  {id:9,name:'Oil and Blood',place:'Garage'},
+  {id:10,name:'The Midnight Express',place:'Train'},
+];
+const READY_CASES = [1]; // only Case 1 is written so far
+
+/* ================== SMALL HELPERS ================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const params = new URLSearchParams(location.search);
+const TEST = params.get('test') === '1';
+const COLORS = ['#A3263A','#3E6A8E','#8E6A2E','#4E7A4A','#6B3E8E','#2E7A7A'];
+
+// Each browser tab is its own player (sessionStorage is per tab).
+let me = JSON.parse(sessionStorage.getItem('mb_me') || 'null');
+function saveMe(){ sessionStorage.setItem('mb_me', JSON.stringify(me)); }
+function newId(){ return Math.random().toString(36).slice(2,10); }
+function newCode(){ const a='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c=''; for(let i=0;i<4;i++) c+=a[Math.floor(Math.random()*a.length)]; return c; }
+
+/* ================== DATABASE (Supabase) ==================
+   One table "docs": path (text) + data (json). Same in test and in the real game. */
+const configured = !SUPABASE_URL.startsWith('PASTE') && !SUPABASE_ANON_KEY.startsWith('PASTE');
+const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+async function put(path, data){
+  const { error } = await sb.from('docs').upsert({ path, data, updated_at: new Date().toISOString() });
+  if (error) throw error;
+}
+async function get(path){
+  const { data, error } = await sb.from('docs').select('data').eq('path', path).maybeSingle();
+  if (error) throw error;
+  return data ? data.data : null;
+}
+async function list(prefix){
+  const { data, error } = await sb.from('docs').select('path,data').like('path', prefix + '%');
+  if (error) throw error;
+  return data;
+}
+let channel = null;
+function watch(prefix, onChange){
+  if (channel) sb.removeChannel(channel);
+  channel = sb.channel('room-' + prefix)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, p => {
+      const path = (p.new && p.new.path) || (p.old && p.old.path) || '';
+      if (path.startsWith(prefix)) onChange();
+    })
+    .subscribe();
+}
+
+/* ================== GAME STATE ================== */
+let room = null;      // { host, caseId, phase, played:[] }
+let players = [];     // [{ id, name, at }]
+let screen = 'landing';
+let errorMsg = '';
+
+async function loadRoom(code){
+  room = await get('rooms/' + code);
+  const rows = await list('rooms/' + code + '/players/');
+  players = rows.map(r => ({ id: r.path.split('/').pop(), ...r.data })).sort((a,b) => a.at - b.at);
+}
+async function refresh(){
+  try { await loadRoom(me.room); render(); } catch(e){ showError(e); }
+}
+
+/* ================== ACTIONS ================== */
+async function createRoom(){
+  const name = $('#name').value.trim();
+  if (!name) return showError('Type your name first.');
+  try {
+    let code; for (let i=0;i<5;i++){ code = newCode(); if (!(await get('rooms/' + code))) break; }
+    me = { id: newId(), name, room: code };
+    await put('rooms/' + code, { host: me.id, caseId: 1, phase: 'lobby', played: [], created: Date.now() });
+    await put('rooms/' + code + '/players/' + me.id, { name, at: Date.now() });
+    saveMe(); enterLobby();
+  } catch(e){ showError(e); }
+}
+async function joinRoom(){
+  const name = $('#name').value.trim();
+  const code = $('#code').value.trim().toUpperCase();
+  if (!name) return showError('Type your name first.');
+  if (code.length !== 4) return showError('The room code has 4 letters.');
+  try {
+    const r = await get('rooms/' + code);
+    if (!r) return showError('No room with code ' + code + '. Check the code.');
+    if (r.phase !== 'lobby') return showError('That game has already started.');
+    const ps = await list('rooms/' + code + '/players/');
+    if (ps.length >= MAX_PLAYERS) return showError('That room is full (6 players).');
+    me = { id: newId(), name, room: code };
+    await put('rooms/' + code + '/players/' + me.id, { name, at: Date.now() });
+    saveMe(); enterLobby();
+  } catch(e){ showError(e); }
+}
+async function enterLobby(){
+  screen = 'lobby'; errorMsg = '';
+  history.replaceState(null, '', '?room=' + me.room + (TEST ? '&test=1' : ''));
+  await refresh();
+  watch('rooms/' + me.room, refresh);
+}
+async function chooseCase(id){
+  if (!isHost()) return;
+  if (!READY_CASES.includes(id)) return showError('Only Case 1 is ready so far. The other cases come next.');
+  await put('rooms/' + me.room, { ...room, caseId: id });
+  screen = 'lobby';
+}
+async function surpriseMe(){
+  const choices = READY_CASES.filter(id => !(room.played || []).includes(id));
+  const pick = (choices.length ? choices : READY_CASES)[Math.floor(Math.random() * (choices.length || READY_CASES.length))];
+  await chooseCase(pick);
+}
+async function startGame(){
+  if (!isHost() || players.length < MIN_PLAYERS) return;
+  await put('rooms/' + me.room, { ...room, phase: 'story', startedAt: Date.now() });
+}
+function copyInvite(){
+  const link = location.origin + location.pathname + '?room=' + me.room;
+  if (navigator.share) navigator.share({ title: 'Join my MysteryBox game', text: 'Room code ' + me.room, url: link }).catch(()=>{});
+  else navigator.clipboard.writeText(link).then(() => alert('Invite link copied'));
+}
+function addTestPlayer(){
+  // noopener = a fresh tab with its own player session
+  const code = me && me.room ? me.room : '';
+  window.open(location.pathname + '?test=1' + (code ? '&room=' + code : ''), '_blank', 'noopener');
+}
+const isHost = () => room && me && room.host === me.id;
+
+function showError(e){
+  errorMsg = typeof e === 'string' ? e : ('Something went wrong: ' + (e.message || e));
+  console.error(e); render();
+}
+
+/* ================== SCREENS ================== */
+function render(){
+  // Do not redraw while someone is typing (keeps the keyboard open on phones)
+  if (document.activeElement && document.activeElement.tagName === 'INPUT' && screen === 'landing' && !errorMsg) return;
+
+  const tb = $('#testbar');
+  tb.hidden = !TEST;
+  if (TEST) tb.innerHTML = `<b class="tag">TEST MODE</b><span>Local only · each tab is its own player${me && me.room ? ' · room <b style="color:#F4D77A">'+esc(me.room)+'</b> · '+players.length+' of 6' : ''}</span><button onclick="addTestPlayer()">+ Add test player</button>`;
+
+  const app = $('#app');
+  if (!configured){
+    app.innerHTML = `<h1 style="font-size:30px">Almost ready</h1>
+      <div class="err">Open <b>index.html</b> in VS Code, search for <b>PASTE</b>, and paste your Supabase Project URL and anon key. Then save and reload this page.</div>`;
+    return;
+  }
+  const err = errorMsg ? `<div class="err">${esc(errorMsg)}</div>` : '';
+
+  if (screen === 'landing'){
+    const preCode = params.get('room') || '';
+    app.innerHTML = `
+      <div style="flex:1"></div>
+      <span class="kicker">MysteryBox</span>
+      <h1 style="font-size:40px">Before the Police Arrive</h1>
+      <span class="muted">A murder mystery for 3–6 friends at the same table. Everyone plays on their own phone and talks out loud.</span>
+      <input id="name" placeholder="Your name" maxlength="16" autocomplete="off">
+      ${preCode ? '' : `<button class="btn" onclick="createRoom()">Create a room</button>`}
+      <div style="display:flex;gap:10px">
+        <input id="code" placeholder="Code" maxlength="4" value="${esc(preCode)}" style="text-transform:uppercase;letter-spacing:.2em;flex:1">
+        <button class="btn2" style="height:52px" onclick="joinRoom()">Join with code</button>
+      </div>
+      ${err}
+      <div style="flex:1"></div>`;
+    return;
+  }
+
+  if (!room){ app.innerHTML = `<span class="muted">Loading…</span>${err}`; return; }
+
+  if (screen === 'cases'){
+    app.innerHTML = `
+      <span class="kicker">Host only</span>
+      <h1 style="font-size:30px">Choose tonight's case</h1>
+      <button class="btn2" style="border-style:dashed" onclick="surpriseMe()">Surprise me · pick a case we haven't played</button>
+      ${CASES.map(c => {
+        const sel = c.id === room.caseId, played = (room.played||[]).includes(c.id), ready = READY_CASES.includes(c.id);
+        return `<div class="row ${sel?'sel':''} ${played||!ready?'played':''}" onclick="chooseCase(${c.id})" style="cursor:pointer">
+          <span style="flex:1;display:flex;flex-direction:column;gap:2px"><b>${esc(c.name)}</b><span style="font-size:11px;color:#9E967F">Case ${c.id} · ${esc(c.place)}</span></span>
+          <span style="font-size:11px;font-weight:700;color:${sel?'#E3C778':'#8F8877'}">${sel?'Chosen':played?'Played':!ready?'Coming soon':''}</span></div>`;
+      }).join('')}
+      ${err}
+      <button class="btn" onclick="screen='lobby';errorMsg='';render()">Back to the lobby</button>`;
+    return;
+  }
+
+  if (room.phase !== 'lobby'){
+    app.innerHTML = `<div style="flex:1"></div><span class="kicker">The game has started</span>
+      <h1 style="font-size:32px">${esc(CASES.find(c=>c.id===room.caseId).name)}</h1>
+      <span class="muted">Every player's screen changed at the same moment. The story, cards and map come in the next build step.</span><div style="flex:1"></div>`;
+    return;
+  }
+
+  // LOBBY
+  const c = CASES.find(x => x.id === room.caseId);
+  const seats = [];
+  for (let i=0;i<MAX_PLAYERS;i++){
+    const p = players[i];
+    if (!p){ seats.push(`<div class="seat empty">Empty seat</div>`); continue; }
+    seats.push(`<div class="seat ${p.id===me.id?'me':''}">
+      <div style="display:flex;justify-content:space-between"><span class="av" style="background:${COLORS[i]}">${esc(p.name[0].toUpperCase())}</span>
+      <span style="font-size:11px;color:#E3C778">${p.id===room.host?'Host':''}${p.id===me.id?(p.id===room.host?' · You':'You'):''}</span></div>
+      <span style="font-size:15px;font-weight:600">${esc(p.name)}</span>
+      <span style="display:flex;align-items:center;gap:6px;font-size:12px;color:#9ED0A6"><span style="width:7px;height:7px;border-radius:50%;background:#6FCF7F"></span>At the table</span></div>`);
+  }
+  const enough = players.length >= MIN_PLAYERS;
+  app.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h1 style="font-size:32px">The table is set</h1>
+      <span style="padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.06);font-size:12px;color:#B3AB9A">${players.length} of 6</span>
+    </div>
+    <div class="card">
+      <span class="kicker" style="color:#C9A54C">Room code</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <span class="code">${esc(me.room)}</span>
+        <button class="gold" onclick="copyInvite()">Share invite</button>
+      </div>
+      <span class="muted" style="color:#B3AB9A">Friends open the invite link, or type this code, then their name.</span>
+    </div>
+    <span class="kicker" style="color:#9E967F">At the table</span>
+    <div class="grid">${seats.join('')}</div>
+    <div class="row" style="border-color:rgba(201,165,76,.4)">
+      <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span class="kicker" style="font-size:10px;color:#C9A54C">Tonight's case</span><b>${esc(c.name)}</b></span>
+      ${isHost() ? `<button class="btn2" style="height:36px;font-size:12px" onclick="screen='cases';render()">Change</button>` : ''}
+    </div>
+    ${err}
+    <div style="flex:1"></div>
+    ${isHost()
+      ? `<button class="btn" ${enough?'':'disabled'} onclick="startGame()">${enough?'Deal the character cards':'Waiting for '+(MIN_PLAYERS-players.length)+' more player'+(MIN_PLAYERS-players.length>1?'s':'')}</button>`
+      : `<button class="btn" disabled>Waiting for the host to start</button>`}
+    <span class="muted" style="text-align:center;font-size:12px">Only the host can choose the case and start. Needs at least 3 players.</span>`;
+}
+
+/* ================== START ================== */
+(async function(){
+  if (configured && me && me.room && me.room === (params.get('room') || me.room)){
+    try { if (await get('rooms/' + me.room)) { await enterLobby(); return; } } catch(e){}
+  }
+  me = null; render();
+})();
+</script>
+</body>
+</html>
